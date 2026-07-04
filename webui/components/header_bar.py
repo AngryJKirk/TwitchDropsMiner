@@ -6,6 +6,7 @@ from nicegui import ui
 
 from translate import _
 from webui.auth import AuthManager
+from webui.html_utils import base_path
 
 if TYPE_CHECKING:
     from webui.manager import WebUIManager
@@ -30,7 +31,7 @@ class HeaderBar:
             with ui.row().classes(
                 "w-full items-center q-px-lg q-py-md bg-slate-200 dark:bg-slate-900"
             ):
-                ui.image("/icons/pickaxe.ico").classes("w-8 h-8")
+                ui.image(f"{base_path()}/icons/pickaxe.ico").classes("w-8 h-8")
                 ui.label("Twitch Drops Miner").classes("text-h6")
                 ui.space()
                 ui.label().classes(

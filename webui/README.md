@@ -76,6 +76,45 @@ The WebUI host, port, and authentication are configured via environment variable
 WEBUI_HOST=127.0.0.1 WEBUI_PORT=8080 WEBUI_AUTH=1 SECURE_CONNECTION=1 python main_webui.py
 ```
 
+## Hosting Under a Subpath (Reverse Proxy)
+
+The WebUI can be served under a subpath (e.g. `https://example.com/tdm/`) behind a reverse proxy. No app-side configuration is needed — the prefix is picked up per-request. The proxy must:
+
+1. **Strip the subpath prefix** before forwarding, so the app receives root-relative paths
+2. **Send the `X-Forwarded-Prefix` header** with the subpath, so the app can generate correct URLs
+3. **Proxy WebSocket connections** (used for all UI updates)
+
+### nginx
+
+```nginx
+location = /tdm { return 301 /tdm/; }
+location /tdm/ {
+    proxy_pass http://127.0.0.1:5800/;  # trailing slash strips the /tdm prefix
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Prefix /tdm;
+}
+```
+
+### Caddy
+
+```caddy
+redir /tdm /tdm/
+handle_path /tdm/* {
+    reverse_proxy 127.0.0.1:5800 {
+        header_up X-Forwarded-Prefix /tdm
+    }
+}
+```
+
+`handle_path` strips the prefix automatically, and Caddy proxies WebSockets out of the box.
+
+Always access the subpath with a trailing slash (`/tdm/`, not `/tdm`) — the redirect rules above take care of this.
+
+The proxy should *set* `X-Forwarded-Prefix` (overriding any client-supplied value, as both configs above do), not pass it through from the client.
+
 ## Features
 
 The WebUI provides all the functionality of the traditional GUI:

@@ -9,6 +9,27 @@ from __future__ import annotations
 
 import html as _html
 import json
+from urllib.parse import quote
+
+from nicegui import context
+
+
+def base_path() -> str:
+    """Subpath prefix the current client is served under behind a reverse proxy, or "".
+
+    Mirrors NiceGUI's own prefix resolution (the X-Forwarded-Prefix header plus
+    the ASGI root_path), including its percent-encoding of the header value,
+    which is client-supplied on a directly-exposed app. Use this for absolute
+    URLs generated server-side during page build; JavaScript snippets should use
+    NiceGUI's window.path_prefix instead, which holds the same value in the browser.
+    """
+    request = context.client.request
+    if request is None:
+        return ""
+    prefix = quote(
+        request.headers.get("X-Forwarded-Prefix", ""), safe="/:@!$&'()*+,;=%"
+    )
+    return prefix + request.scope.get("root_path", "")
 
 
 def e(text) -> str:
@@ -27,11 +48,11 @@ def notification_js(title: str, message: str) -> str:
     return f"""
 if ("Notification" in window) {{
     if (Notification.permission === "granted") {{
-        new Notification({js_title}, {{ body: {js_message}, icon: "/icons/pickaxe.ico" }});
+        new Notification({js_title}, {{ body: {js_message}, icon: window.path_prefix + "/icons/pickaxe.ico" }});
     }} else if (Notification.permission !== "denied") {{
         Notification.requestPermission().then(function (permission) {{
             if (permission === "granted") {{
-                new Notification({js_title}, {{ body: {js_message}, icon: "/icons/pickaxe.ico" }});
+                new Notification({js_title}, {{ body: {js_message}, icon: window.path_prefix + "/icons/pickaxe.ico" }});
             }}
         }});
     }}
@@ -57,7 +78,7 @@ def favicon_js(icon_name: str) -> str:
         link.rel = 'icon';
         document.head.appendChild(link);
     }}
-    link.href = '/icons/' + {js_icon_name} + '.ico';
+    link.href = window.path_prefix + '/icons/' + {js_icon_name} + '.ico';
 }})();
 """
 

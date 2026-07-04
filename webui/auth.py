@@ -91,19 +91,22 @@ class AuthManager:
     def _auth_js(username, password):
         body = json.dumps({"username": username, "password": password})
         return f"""
-        fetch('/auth/login', {{
+        fetch(window.path_prefix + '/auth/login', {{
             method: 'POST',
             headers: {{'Content-Type': 'application/json'}},
             body: '{body}'
         }}).then(r => r.ok
-            ? location.href = '/'
+            ? location.href = window.path_prefix + '/'
             : r.json().then(e => Quasar.Notify.create({{type: 'negative', message: e.detail}}))
         );
         """
 
     @staticmethod
     def logout_js():
-        return "fetch('/auth/logout',{method:'POST'}).then(()=>location.href='/login')"
+        return (
+            "fetch(window.path_prefix+'/auth/logout',{method:'POST'})"
+            ".then(()=>location.href=window.path_prefix+'/login')"
+        )
 
     def _setup(self):
         app.state.limiter = self._limiter
@@ -116,6 +119,10 @@ class AuthManager:
 
         @app.middleware("http")
         async def auth_middleware(request, call_next):
+            # A subpath reverse proxy must strip its prefix (see webui/README.md),
+            # so paths here are always app-root relative. The bare redirect stays
+            # correct too: NiceGUI's RedirectWithPrefixMiddleware prepends
+            # X-Forwarded-Prefix to Location headers.
             path = request.url.path
             if any(
                 path == p or path.startswith(p + "/") for p in self._UNPROTECTED
